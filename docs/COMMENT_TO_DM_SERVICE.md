@@ -21,8 +21,16 @@ Same rules as the rest of the app (see the hosting notes): a plain Node server, 
 ## Free references to study (don't copy blindly; check licenses)
 n8n "Instagram auto DMs" template, InstaAuto (MIT), CampaignCue / instagram-comment-to-dm (MIT), the `instagram_connect` Ruby gem (`private_reply`). ManyChat's free plan is the competitor baseline: 25 contacts, branded.
 
-## Next steps
-1. Meta app: add the products, permissions and webhook; submit for review (owner does sign-ins and approvals).
-2. Webhook endpoint + campaign table + dedupe + send.
-3. UI and API: create a campaign, view sent and failed DMs.
-4. Test on our own account before offering it to customers.
+## Built (2026-12-02): Instagram backend
+- `lib/instagram-dm.mjs`: SQLite tables `ig_dm_campaigns` and `ig_dm_replies`; keyword and media matching; one DM per comment (claimed in the DB before sending, so Meta retries never double-send); 7-day window; skips your own comments and reply threads; hourly cap (`IG_DM_MAX_PER_HOUR`, default 150); optional public reply; HMAC-SHA256 signature check on every webhook.
+- Public webhook: `GET/POST /webhooks/instagram` (subscription handshake plus signed events).
+- Local API (same auth as the rest): `GET /api/instagram/status`, `GET|POST /api/instagram/campaigns`, `PATCH|DELETE /api/instagram/campaigns/:id`, `GET /api/instagram/replies`.
+- Config: `IG_ACCESS_TOKEN`, `IG_USER_ID`, `META_APP_SECRET`, `IG_WEBHOOK_VERIFY_TOKEN` (env or local credential store); see `.env.example`.
+- Test: `node --test tests/instagram-dm.test.mjs` runs against a mock Graph API (handshake, bad signature, send, retry dedupe, ignores, pause, auth).
+
+## Still to do
+1. Owner: create the Meta app (Instagram API with Instagram Login), add `instagram_business_manage_comments` and `instagram_business_manage_messages`, and get a token for our test account. Set the env vars.
+2. A public HTTPS URL for the webhook (Meta can't reach localhost), e.g. a Cloudflare Tunnel to the PC, later AWS. Subscribe to the `comments` field with the verify token.
+3. A UI panel and MCP tools for campaigns (the API exists).
+4. A live test on our own account; submit for Meta app review before serving customers.
+5. Multi-account (per-customer tokens) when it becomes a paid service.
