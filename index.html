@@ -21,7 +21,7 @@ button{cursor:pointer}
 .frame{position:absolute;inset:24px 32px 24px -30px;border:1px solid #737b8155;border-radius:0 55px 55px 0}
 .frame:after{content:"";position:absolute;inset:10px;border:1px solid #737b8133;border-radius:inherit}
 .track{position:absolute;right:17px;top:10%;bottom:10%;border-left:1px solid var(--accent);opacity:.35}
-.large-cog{position:absolute;left:-430px;top:calc(50% - 330px);width:660px;height:660px;opacity:var(--cog-opacity,.55);clip-path:inset(0 var(--cog-curtain,0%) 0 0);transform:translateX(var(--cog-slide,0px));transition:transform 900ms cubic-bezier(.22,1,.36,1),clip-path 900ms cubic-bezier(.22,1,.36,1),opacity 900ms cubic-bezier(.22,1,.36,1);will-change:transform,clip-path,opacity}
+.large-cog{position:absolute;left:-430px;top:calc(50% - 330px);width:660px;height:660px;opacity:var(--cog-opacity,.55);transform:translate3d(var(--cog-slide,0px),0,0);will-change:transform,opacity}
 .small-machine{position:absolute;right:-72px;bottom:70px;width:150px;height:150px;opacity:.3}
 .cog{width:100%;height:100%;display:block;transform:rotate(var(--angle));transform-origin:center;transform-box:view-box}
 .reverse .cog{transform:rotate(calc(0deg - var(--angle)))}
@@ -195,20 +195,25 @@ header{gap:13px;min-height:77px;margin-inline:5%}nav{display:none}.actions{margi
 <script>
 const root=document.documentElement;
 let queued=false;
-function positionLargeCog(){
-  const progress=Math.max(0,Math.min(1,(1120-window.innerWidth)/480));
-  root.style.setProperty('--cog-slide',(-progress*240)+'px');
-  root.style.setProperty('--cog-curtain',(progress*100)+'%');
-  root.style.setProperty('--cog-opacity',(0.55*(1-progress)).toFixed(3));
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+/* Cog leaves through the left edge of the screen as the window narrows (no mask),
+   and both slide and rotation ease toward their targets for a weighted, premium feel. */
+let slide=null,angle=null,frame=0;
+function targets(){
+  const p=Math.max(0,Math.min(1,(1120-window.innerWidth)/520));
+  const e=p*p*(3-2*p); /* smoothstep */
+  return {slide:-e*300,opacity:0.55*(1-Math.max(0,e-0.6)/0.4),angle:reduced.matches?0:Math.max(0,window.scrollY)*.12};
 }
-window.addEventListener('resize',positionLargeCog,{passive:true});
-positionLargeCog();
 function updateCogs(){
   queued=false;
-  const scrollPosition=window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:Math.max(0,window.scrollY);
-  const angle=scrollPosition*.12;
-  root.style.setProperty('--angle',angle+'deg');
-  root.style.setProperty('--reverse-angle',(-angle)+'deg');
+  const t=targets();
+  if(slide===null||reduced.matches){slide=t.slide;angle=t.angle}
+  else{slide+=(t.slide-slide)*0.14;angle+=(t.angle-angle)*0.12}
+  root.style.setProperty('--cog-slide',slide.toFixed(2)+'px');
+  root.style.setProperty('--cog-opacity',t.opacity.toFixed(3));
+  root.style.setProperty('--angle',angle.toFixed(3)+'deg');
+  root.style.setProperty('--reverse-angle',(-angle).toFixed(3)+'deg');
+  if(Math.abs(t.slide-slide)>0.2||Math.abs(t.angle-angle)>0.05)requestUpdate();
 }
 function requestUpdate(){
   if(!queued){queued=true;requestAnimationFrame(updateCogs)}
